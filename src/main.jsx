@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import Ingredients from './Ingredients.jsx';
 
 async function api(path, method='GET', body) {
   const token=sessionStorage.getItem('recipeToken');
@@ -61,8 +62,9 @@ function App(){
   if(!ready)return <main>Chargement...</main>;
   if(!user)return <Login onLogin={setUser}/>;
   return <><header><div className="header-inner"><strong>Recipe Manager</strong><span>{user.email} · {user.role}</span><button className="secondary" onClick={logout}>Déconnexion</button></div></header>
-    <main><nav><button className={page==='recipes'?'':'secondary'} onClick={()=>setPage('recipes')}>Recettes</button></nav>
+    <main><nav><button className={page==='recipes'?'':'secondary'} onClick={()=>setPage('recipes')}>Recettes</button><button className={page==='ingredients'?'':'secondary'} onClick={()=>setPage('ingredients')}>Ingrédients</button></nav>
     {error&&<p className="error" role="alert">{error}</p>}
-    {page==='recipes'&&<Recipes user={user} run={run}/>} </main></>;
+    {page==='recipes'&&<Recipes user={user} run={run}/>}
+    {page==='ingredients'&&<Ingredients api={api} run={run} DataTable={DataTable}/>} </main></>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
