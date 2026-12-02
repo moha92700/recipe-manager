@@ -96,7 +96,31 @@ function recipeView(row) {
   return { id: row.id, title: row.title, description: row.description, is_public: Boolean(row.is_public), owner_id: row.owner_id  };
 }
 function recipeFields(body) {
-  return [field(body.title, 'Titre'), field(body.description ?? '', 'Description', 4000, true), 0];
+  if (typeof body.title !== 'string') {
+    fail(400, 'Le titre doit être un texte');
+  }
+
+  const title = body.title.trim();
+
+  if (title.length === 0) {
+    fail(400, 'Le titre est obligatoire');
+  }
+
+  if (title.length > 120) {
+    fail(400, 'Le titre ne doit pas dépasser 120 caractères');
+  }
+
+  const description = body.description ?? '';
+
+  if (typeof description !== 'string') {
+    fail(400, 'La description doit être un texte');
+  }
+
+  if (description.trim().length > 4000) {
+    fail(400, 'La description est trop longue');
+  }
+
+  return [title, description.trim(), 0];
 }
 const routes = [];
 function route(method, pattern, handler, auth = true) { routes.push({ method, pattern, handler, auth }); }
