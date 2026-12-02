@@ -4,6 +4,7 @@ export default function Ingredients({ api, run, DataTable }) {
   const [rows, setRows] = useState([]);
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('g');
+  const [editing, setEditing] = useState(null);
 
   const columns = [
     { key: 'name', label: 'Ingrédient' },
@@ -18,17 +19,52 @@ export default function Ingredients({ api, run, DataTable }) {
     run(load);
   }, []);
 
+  function reset() {
+    setName('');
+    setUnit('g');
+    setEditing(null);
+  }
+
+  function edit(row) {
+    setEditing(row.id);
+    setName(row.name);
+    setUnit(row.unit);
+  }
+
   async function submit(e) {
     e.preventDefault();
 
     await run(async () => {
-      await api('/ingredients', 'POST', {
+      if (!name.trim() || !unit.trim()) {
+        throw new Error('Tous les champs sont obligatoires');
+      }
+
+      const path = editing
+        ? '/ingredients/' + editing
+        : '/ingredients';
+
+      await api(path, editing ? 'PUT' : 'POST', {
         name: name.trim(),
         unit: unit.trim()
       });
 
-      setName('');
-      setUnit('g');
+      reset();
+      await load();
+    });
+  }
+
+  async function remove(row) {
+    if (!confirm('Supprimer cet ingredient ?')) {
+      return;
+    }
+
+    await run(async () => {
+      await api('/ingredients/' + row.id, 'DELETE');
+
+      if (editing === row.id) {
+        reset();
+      }
+
       await load();
     });
   }
@@ -38,7 +74,9 @@ export default function Ingredients({ api, run, DataTable }) {
       <h2>Ingrédients</h2>
 
       <div className="panel">
-        <h3>Nouvel ingrédient</h3>
+        <h3>
+          {editing ? 'Modifier un ingrédient' : 'Nouvel ingrédient'}
+        </h3>
 
         <form onSubmit={submit}>
           <label>
@@ -61,11 +99,42 @@ export default function Ingredients({ api, run, DataTable }) {
             />
           </label>
 
-          <button>Ajouter</button>
+          <div className="actions">
+            <button>
+              {editing ? 'Enregistrer' : 'Ajouter'}
+            </button>
+
+            {editing && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={reset}
+              >
+                Annuler
+              </button>
+            )}
+          </div>
         </form>
       </div>
 
-      <DataTable rows={rows} columns={columns} />
+      <DataTable
+        rows={rows}
+        columns={columns}
+        actions={row => (
+          <>
+            <button onClick={() => edit(row)}>
+              Modifier
+            </button>
+
+            <button
+              className="danger"
+              onClick={() => remove(row)}
+            >
+              Supprimer
+            </button>
+          </>
+        )}
+      />
     </section>
   );
 }
