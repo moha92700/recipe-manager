@@ -1,3 +1,4 @@
+import { registerShoppingRoutes } from './shopping.js';
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
@@ -256,6 +257,8 @@ route('DELETE', /^\/api\/recipes\/(\d+)\/ingredients\/(\d+)$/, ({user,id,subId})
 
   return [204];
 });
+registerShoppingRoutes({ db, all, get, run, fail, route, owned, readBody, field, quantity });
+
 const server = http.createServer(async (req,res) => {
   const send = (status,data) => {
     res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
