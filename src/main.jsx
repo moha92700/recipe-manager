@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import Admin from './Admin.jsx';
 import RecipeIngredients from './RecipeIngredients.jsx';
 import Ingredients from './Ingredients.jsx';
 import ShoppingLists from './ShoppingLists.jsx';
@@ -99,11 +100,22 @@ function App(){
 >
   Listes de courses
 </button>
+{user.role==='admin' && (
+  <button
+    className={page==='admin'?'':'secondary'}
+    onClick={()=>setPage('admin')}
+  >
+    Administration
+  </button>
+)}
 </nav>
     {error&&<p className="error" role="alert">{error}</p>}
     {page==='recipes'&&<Recipes user={user} run={run}/>}
     {page==='ingredients'&&<Ingredients api={api} run={run} DataTable={DataTable}/>}
     {page==='lists'&&<ShoppingLists api={api} run={run} DataTable={DataTable} user={user}/>}
+    {page==='admin' && user.role==='admin' && (
+      <Admin api={api} run={run} DataTable={DataTable}/>
+    )}
     </main></>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
