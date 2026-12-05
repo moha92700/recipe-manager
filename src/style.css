@@ -17,3 +17,28 @@
   font-size: 26px;
   margin-top: 8px;
 }
+
+.visibility-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.visibility-option input {
+  width: auto;
+}
+
+.public-recipe {
+  color: #166534;
+  background: #dcfce7;
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+
+.private-recipe {
+  color: #475569;
+  background: #e2e8f0;
+  padding: 4px 8px;
+  border-radius: 5px;
+}
