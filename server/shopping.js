@@ -1,4 +1,4 @@
-﻿export function registerShoppingRoutes({
+export function registerShoppingRoutes({
   db, all, get, run, fail, route,
   owned, readBody, field, quantity
 }) {
@@ -78,6 +78,79 @@
   route('DELETE', /^\/api\/lists\/(\d+)$/, ({user,id}) => {
     owned('shopping_lists', id, user);
     run('DELETE FROM shopping_lists WHERE id=?', id);
+    return [204];
+  });
+
+  function findItem(listId, itemId, user) {
+    owned('shopping_lists', listId, user);
+
+    const item = get(
+      'SELECT * FROM shopping_items WHERE id=? AND list_id=?',
+      itemId, listId
+    );
+
+    if (!item) fail(404, 'Article introuvable');
+
+    return item;
+  }
+
+  route('POST', /^\/api\/lists\/(\d+)\/items$/, async ({req,user,id}) => {
+    const body = await readBody(req);
+
+    owned('shopping_lists', id, user);
+
+    const name = field(body.name, 'Nom', 120);
+    const amount = quantity(body.quantity);
+    const unit = field(body.unit, 'Unite', 30);
+
+    const itemId = Number(run(
+      'INSERT INTO shopping_items(list_id,name,quantity,unit) VALUES (?,?,?,?)',
+      id, name, amount, unit
+    ).lastInsertRowid);
+
+    const item = get(
+      'SELECT * FROM shopping_items WHERE id=?',
+      itemId
+    );
+
+    return [201, { ...item, checked: Boolean(item.checked) }];
+  });
+
+  route('PUT', /^\/api\/lists\/(\d+)\/items\/(\d+)$/, async ({req,user,id,subId}) => {
+    const body = await readBody(req);
+    const item = findItem(id, subId, user);
+
+    const name = field(body.name ?? item.name, 'Nom', 120);
+    const amount = quantity(body.quantity ?? item.quantity);
+    const unit = field(body.unit ?? item.unit, 'Unite', 30);
+
+    const checked = body.checked ?? Boolean(item.checked);
+
+    if (typeof checked !== 'boolean') {
+      fail(400, 'Valeur checked invalide');
+    }
+
+    run(
+      'UPDATE shopping_items SET name=?,quantity=?,unit=?,checked=? WHERE id=? AND list_id=?',
+      name, amount, unit, Number(checked), subId, id
+    );
+
+    const updated = get(
+      'SELECT * FROM shopping_items WHERE id=?',
+      subId
+    );
+
+    return [200, { ...updated, checked: Boolean(updated.checked) }];
+  });
+
+  route('DELETE', /^\/api\/lists\/(\d+)\/items\/(\d+)$/, ({user,id,subId}) => {
+    findItem(id, subId, user);
+
+    run(
+      'DELETE FROM shopping_items WHERE id=? AND list_id=?',
+      subId, id
+    );
+
     return [204];
   });
 }
