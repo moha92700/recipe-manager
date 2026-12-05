@@ -11,7 +11,19 @@ db.exec(`PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','admin')));
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS recipes (id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', is_public INTEGER NOT NULL DEFAULT 0 CHECK(is_public IN (0,1)));
+CREATE TABLE IF NOT EXISTS ingredients (
+  id INTEGER PRIMARY KEY,
+  owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  unit TEXT NOT NULL
+);
 
+CREATE TABLE IF NOT EXISTS recipe_ingredients (
+  recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+  quantity REAL NOT NULL CHECK(quantity > 0 AND quantity <= 100000),
+  PRIMARY KEY (recipe_id, ingredient_id)
+);
 `);
 const all = (sql, ...args) => db.prepare(sql).all(...args);
 const get = (sql, ...args) => db.prepare(sql).get(...args);
@@ -142,7 +154,20 @@ route('POST', /^\/api\/auth\/login$/, async ({req}) => {
 route('GET', /^\/api\/auth\/me$/, ({user}) => [200, { id:user.id,email:user.email,role:user.role }]);
 route('POST', /^\/api\/auth\/logout$/, ({user}) => { run('DELETE FROM sessions WHERE token=?', user.token); return [204]; });
 route('GET', /^\/api\/recipes$/, ({user}) => [200, all('SELECT * FROM recipes WHERE owner_id=?  ORDER BY id DESC', user.id).map(recipeView)]);
-route('GET', /^\/api\/recipes\/(\d+)$/, ({user,id}) => [200, recipeView(readableRecipe(id,user))]);
+route('GET', /^\/api\/recipes\/(\d+)$/, ({user,id}) => {
+  const recipe = recipeView(readableRecipe(id,user));
+
+  const ingredients = all(
+    `SELECT i.id AS ingredient_id, i.name, i.unit, ri.quantity
+     FROM recipe_ingredients ri
+     JOIN ingredients i ON i.id = ri.ingredient_id
+     WHERE ri.recipe_id=? AND i.owner_id=?
+     ORDER BY i.name`,
+    id, user.id
+  );
+
+  return [200, { ...recipe, ingredients }];
+});
 route('POST', /^\/api\/recipes$/, async ({req,user}) => {
   const values = recipeFields(await readBody(req));
   const id = Number(run('INSERT INTO recipes(owner_id,title,description,is_public) VALUES (?,?,?,?)', user.id,...values).lastInsertRowid);
@@ -156,7 +181,81 @@ route('PUT', /^\/api\/recipes\/(\d+)$/, async ({req,user,id}) => {
 route('DELETE', /^\/api\/recipes\/(\d+)$/, ({user,id}) => {
   owned('recipes',id,user); run('DELETE FROM recipes WHERE id=?',id); return [204];
 });
+route('GET', /^\/api\/ingredients$/, ({user}) => {
+  const ingredients = all(
+    'SELECT * FROM ingredients WHERE owner_id=? ORDER BY name',
+    user.id
+  );
 
+  return [200, ingredients];
+});
+
+route('POST', /^\/api\/ingredients$/, async ({req,user}) => {
+  const body = await readBody(req);
+  const name = field(body.name, 'Nom', 120);
+  const unit = field(body.unit, 'Unité', 30);
+
+  const id = Number(run(
+    'INSERT INTO ingredients(owner_id,name,unit) VALUES (?,?,?)',
+    user.id, name, unit
+  ).lastInsertRowid);
+
+  return [201, get('SELECT * FROM ingredients WHERE id=?', id)];
+});
+route('PUT', /^\/api\/ingredients\/(\d+)$/, async ({req,user,id}) => {
+  const body = await readBody(req);
+  const name = field(body.name, 'Nom', 120);
+  const unit = field(body.unit, 'Unité', 30);
+
+  owned('ingredients', id, user);
+
+  run(
+    'UPDATE ingredients SET name=?,unit=? WHERE id=? AND owner_id=?',
+    name, unit, id, user.id
+  );
+
+  return [200, get('SELECT * FROM ingredients WHERE id=?', id)];
+});
+
+route('DELETE', /^\/api\/ingredients\/(\d+)$/, ({user,id}) => {
+  owned('ingredients', id, user);
+
+  run(
+    'DELETE FROM ingredients WHERE id=? AND owner_id=?',
+    id, user.id
+  );
+
+  return [204];
+});
+route('PUT', /^\/api\/recipes\/(\d+)\/ingredients\/(\d+)$/, async ({req,user,id,subId}) => {
+  const body = await readBody(req);
+  const amount = quantity(body.quantity);
+
+  owned('recipes', id, user);
+  owned('ingredients', subId, user);
+
+  run(
+    `INSERT INTO recipe_ingredients(recipe_id,ingredient_id,quantity)
+     VALUES (?,?,?)
+     ON CONFLICT(recipe_id,ingredient_id)
+     DO UPDATE SET quantity=excluded.quantity`,
+    id, subId, amount
+  );
+
+  return [204];
+});
+
+route('DELETE', /^\/api\/recipes\/(\d+)\/ingredients\/(\d+)$/, ({user,id,subId}) => {
+  owned('recipes', id, user);
+  owned('ingredients', subId, user);
+
+  run(
+    'DELETE FROM recipe_ingredients WHERE recipe_id=? AND ingredient_id=?',
+    id, subId
+  );
+
+  return [204];
+});
 const server = http.createServer(async (req,res) => {
   const send = (status,data) => {
     res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
