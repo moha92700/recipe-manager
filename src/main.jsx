@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import RecipeIngredients from './RecipeIngredients.jsx';
+import Ingredients from './Ingredients.jsx';
 
 async function api(path, method='GET', body) {
   const token=sessionStorage.getItem('recipeToken');
@@ -69,7 +71,17 @@ function Recipes({user,run}) {
       <label>Description<textarea maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)}/></label>
       <div className="actions"><button>{editing?'Enregistrer':'Ajouter'}</button>{editing&&<button type="button" className="secondary" onClick={reset}>Annuler</button>}</div></form></div>
     <DataTable rows={rows} columns={recipeColumns} actions={r=><><button className="secondary" onClick={()=>run(()=>refreshDetail(r.id))}>Voir</button>{canEdit(r)&&<><button onClick={()=>edit(r)}>Modifier</button><button className="danger" onClick={()=>run(async()=>{if(!confirm('Supprimer cette recette ?'))return;await api('/recipes/'+r.id,'DELETE');if(selected?.id===r.id)setSelected(null);if(editing===r.id)reset();await load();})}>Supprimer</button></>}</>}/>
-    {selected&&<div className="panel"><h3>{selected.title}</h3><p>{selected.description}</p><button className="secondary" onClick={()=>setSelected(null)}>Fermer</button></div>}</section>;
+    {selected&&<div className="panel"><h3>{selected.title}</h3><p>{selected.description}</p>
+    {canEdit(selected) && (
+      <RecipeIngredients
+        key={selected.id}
+        recipe={selected}
+        api={api}
+        run={run}
+        refreshDetail={refreshDetail}
+      />
+    )}
+  <button className="secondary" onClick={()=>setSelected(null)}>Fermer</button></div>}</section>;
 }
 
 function App(){
@@ -80,8 +92,9 @@ function App(){
   if(!ready)return <main>Chargement...</main>;
   if(!user)return <Login onLogin={setUser}/>;
   return <><header><div className="header-inner"><strong>Recipe Manager</strong><span>{user.email} · {user.role}</span><button className="secondary" onClick={logout}>Déconnexion</button></div></header>
-    <main><nav><button className={page==='recipes'?'':'secondary'} onClick={()=>setPage('recipes')}>Recettes</button></nav>
+    <main><nav><button className={page==='recipes'?'':'secondary'} onClick={()=>setPage('recipes')}>Recettes</button><button className={page==='ingredients'?'':'secondary'} onClick={()=>setPage('ingredients')}>Ingrédients</button></nav>
     {error&&<p className="error" role="alert">{error}</p>}
-    {page==='recipes'&&<Recipes user={user} run={run}/>} </main></>;
+    {page==='recipes'&&<Recipes user={user} run={run}/>}
+    {page==='ingredients'&&<Ingredients api={api} run={run} DataTable={DataTable}/>} </main></>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
