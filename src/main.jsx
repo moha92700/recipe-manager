@@ -44,9 +44,28 @@ function Recipes({user,run}) {
   function edit(row){setEditing(row.id);setTitle(row.title);setDescription(row.description);}
   function canEdit(row){return row.owner_id===user.id;}
   async function refreshDetail(id){setSelected(await api('/recipes/'+id));}
-  async function submit(e){e.preventDefault();await run(async()=>{
-    await api(editing?'/recipes/'+editing:'/recipes',editing?'PUT':'POST',{title,description}); reset(); await load(); if(selected)await refreshDetail(selected.id);
-  });}
+  async function submit(e) {
+    e.preventDefault();
+
+    await run(async () => {
+      const cleanTitle = title.trim();
+
+      if (!cleanTitle) {
+        throw new Error('Le titre de la recette est obligatoire.');
+      }
+
+      await api(
+        editing ? '/recipes/' + editing : '/recipes',
+        editing ? 'PUT' : 'POST',
+        { title: cleanTitle, description }
+      );
+
+      reset();
+      await load();
+
+      if (selected) await refreshDetail(selected.id);
+    });
+  }
   return <section><h2>Recettes</h2><div className="panel"><h3>{editing?'Modifier une recette':'Nouvelle recette'}</h3>
     <form onSubmit={submit}><label>Titre<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
       <label>Description<textarea maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)}/></label>
