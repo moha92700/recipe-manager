@@ -153,4 +153,48 @@ export function registerShoppingRoutes({
 
     return [204];
   });
+
+  route('POST', /^\/api\/lists\/(\d+)\/import-recipe$/, async ({req,user,id}) => {
+    const body = await readBody(req);
+    const recipeId = body.recipe_id;
+
+    if (!Number.isSafeInteger(recipeId) || recipeId < 1) {
+      fail(400, 'Identifiant de recette invalide');
+    }
+
+    owned('shopping_lists', id, user);
+    owned('recipes', recipeId, user);
+
+    const ingredients = all(
+      `SELECT i.name, i.unit, ri.quantity
+       FROM recipe_ingredients ri
+       JOIN ingredients i ON i.id = ri.ingredient_id
+       WHERE ri.recipe_id=? AND i.owner_id=?`,
+      recipeId, user.id
+    );
+
+    if (!ingredients.length) {
+      fail(400, 'Cette recette ne contient aucun ingredient');
+    }
+
+    db.exec('BEGIN');
+
+    try {
+      for (const ingredient of ingredients) {
+        run(
+          'INSERT INTO shopping_items(list_id,name,quantity,unit) VALUES (?,?,?,?)',
+          id, ingredient.name, ingredient.quantity, ingredient.unit
+        );
+      }
+
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+
+    return [200, listView(get(
+      'SELECT * FROM shopping_lists WHERE id=?', id
+    ))];
+  });
 }
