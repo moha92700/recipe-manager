@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './style.css';
 import RecipeIngredients from './RecipeIngredients.jsx';
 import Ingredients from './Ingredients.jsx';
+import ShoppingLists from './ShoppingLists.jsx';
 
 async function api(path, method='GET', body) {
   const token=sessionStorage.getItem('recipeToken');
@@ -92,9 +93,17 @@ function App(){
   if(!ready)return <main>Chargement...</main>;
   if(!user)return <Login onLogin={setUser}/>;
   return <><header><div className="header-inner"><strong>Recipe Manager</strong><span>{user.email} · {user.role}</span><button className="secondary" onClick={logout}>Déconnexion</button></div></header>
-    <main><nav><button className={page==='recipes'?'':'secondary'} onClick={()=>setPage('recipes')}>Recettes</button><button className={page==='ingredients'?'':'secondary'} onClick={()=>setPage('ingredients')}>Ingrédients</button></nav>
+    <main><nav><button className={page==='recipes'?'':'secondary'} onClick={()=>setPage('recipes')}>Recettes</button><button className={page==='ingredients'?'':'secondary'} onClick={()=>setPage('ingredients')}>Ingrédients</button><button
+  className={page==='lists'?'':'secondary'}
+  onClick={()=>setPage('lists')}
+>
+  Listes de courses
+</button>
+</nav>
     {error&&<p className="error" role="alert">{error}</p>}
     {page==='recipes'&&<Recipes user={user} run={run}/>}
-    {page==='ingredients'&&<Ingredients api={api} run={run} DataTable={DataTable}/>} </main></>;
+    {page==='ingredients'&&<Ingredients api={api} run={run} DataTable={DataTable}/>}
+    {page==='lists'&&<ShoppingLists api={api} run={run} DataTable={DataTable} user={user}/>}
+    </main></>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
