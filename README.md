@@ -120,6 +120,7 @@ API : http://127.0.0.1:3001
 recipe-manager/
 ├── src/
 │   ├── main.jsx
+│   ├── Admin.jsx
 │   ├── Ingredients.jsx
 │   ├── RecipeIngredients.jsx
 │   ├── ShoppingLists.jsx
@@ -133,7 +134,8 @@ recipe-manager/
 │   ├── recipes.test.js
 │   ├── ingredients.test.js
 │   ├── shopping.test.js
-│   └── admin.test.js
+│   ├── admin.test.js
+│   └── admin-privileges.test.js
 ├── README.md
 └── package.json
 ```
@@ -151,7 +153,7 @@ configurer ADMIN_EMAIL et ADMIN_PASSWORD dans le
 fichier .env ou dans les variables d'environnement.
 
 Utiliser uniquement des identifiants de test.
-Ne jamais publier les mots de passe sur GitHub.
+Ne jamais publier les mots de passe sur GitHub..env
 
 Sur Windows PowerShell :
 
@@ -170,13 +172,13 @@ PORT=3002 DB_PATH=:memory: npm run server
 Dans un autre terminal :
 
 ```bash
-node --test tests/recipes.test.js tests/ingredients.test.js tests/shopping.test.js tests/admin.test.js
+node --test tests/recipes.test.js tests/ingredients.test.js tests/shopping.test.js tests/admin.test.js tests/admin-privileges.test.js
 ```
 
 Derniers résultats obtenus :
 
-- 43 tests exécutés.
-- 43 tests réussis.
+- 49 tests exécutés.
+- 49 tests réussis.
 - 0 test échoué.
 
 ## Build de production
@@ -233,9 +235,11 @@ Les fonctionnalités sont intégrées dans main à l'aide de Pull Requests.
 
 Voir le fichier EXERCICE.md.
 
-## Fonctionnalités restant à finaliser
+## Bilan final du projet
 
-- Intégration du frontend de l'administration.
-- Intégration du frontend du partage des recettes.
-- Tests d'intégration finaux.
-- Vérification finale du build de production.
+- Fonctionnalités principales terminées.
+- 49 tests automatisés réussis.
+- Aucun test échoué.
+- Build de production réussi.
+- Interface administrateur vérifiée.
+- Partage public et privé des recettes vérifié.
