@@ -76,8 +76,19 @@ export function registerShoppingRoutes({
   });
 
   route('DELETE', /^\/api\/lists\/(\d+)$/, ({user,id}) => {
-    owned('shopping_lists', id, user);
-    run('DELETE FROM shopping_lists WHERE id=?', id);
+    if (user.role !== 'admin') {
+      owned('shopping_lists', id, user);
+    }
+
+    const result = run(
+      'DELETE FROM shopping_lists WHERE id=?',
+      id
+    );
+
+    if (result.changes === 0) {
+      fail(404, 'Liste introuvable');
+    }
+
     return [204];
   });
 

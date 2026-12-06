@@ -1,4 +1,5 @@
 import { registerShoppingRoutes } from './shopping.js';
+import { registerAdminRoutes } from './admin.js';
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
@@ -101,7 +102,11 @@ function owned(table, id, user) {
 }
 function readableRecipe(id, user) {
   const row = get('SELECT * FROM recipes WHERE id=?', id);
-  if (!row || (row.owner_id !== user.id )) fail(404, 'Recette introuvable');
+
+  if (!row || (row.owner_id !== user.id && !row.is_public)) {
+    fail(404, 'Recette introuvable');
+  }
+
   return row;
 }
 function recipeView(row) {
@@ -133,7 +138,13 @@ function recipeFields(body) {
     fail(400, 'La description est trop longue');
   }
 
-  return [title, description.trim(), 0];
+  const isPublic = body.is_public ?? false;
+
+  if (typeof isPublic !== 'boolean') {
+    fail(400, 'Visibilite invalide');
+  }
+
+  return [title, description.trim(), Number(isPublic)];
 }
 const routes = [];
 function route(method, pattern, handler, auth = true) { routes.push({ method, pattern, handler, auth }); }
@@ -154,7 +165,15 @@ route('POST', /^\/api\/auth\/login$/, async ({req}) => {
 }, false);
 route('GET', /^\/api\/auth\/me$/, ({user}) => [200, { id:user.id,email:user.email,role:user.role }]);
 route('POST', /^\/api\/auth\/logout$/, ({user}) => { run('DELETE FROM sessions WHERE token=?', user.token); return [204]; });
-route('GET', /^\/api\/recipes$/, ({user}) => [200, all('SELECT * FROM recipes WHERE owner_id=?  ORDER BY id DESC', user.id).map(recipeView)]);
+route('GET', /^\/api\/recipes$/, ({user}) => {
+  const recipes = all(
+    'SELECT * FROM recipes WHERE owner_id=? OR is_public=1 ORDER BY id DESC',
+    user.id
+  );
+
+  return [200, recipes.map(recipeView)];
+});
+
 route('GET', /^\/api\/recipes\/(\d+)$/, ({user,id}) => {
   const recipe = recipeView(readableRecipe(id,user));
 
@@ -164,7 +183,7 @@ route('GET', /^\/api\/recipes\/(\d+)$/, ({user,id}) => {
      JOIN ingredients i ON i.id = ri.ingredient_id
      WHERE ri.recipe_id=? AND i.owner_id=?
      ORDER BY i.name`,
-    id, user.id
+    id, recipe.owner_id
   );
 
   return [200, { ...recipe, ingredients }];
@@ -180,7 +199,17 @@ route('PUT', /^\/api\/recipes\/(\d+)$/, async ({req,user,id}) => {
   return [200, recipeView(get('SELECT * FROM recipes WHERE id=?',id))];
 });
 route('DELETE', /^\/api\/recipes\/(\d+)$/, ({user,id}) => {
-  owned('recipes',id,user); run('DELETE FROM recipes WHERE id=?',id); return [204];
+  if (user.role !== 'admin') {
+    owned('recipes', id, user);
+  }
+
+  const result = run('DELETE FROM recipes WHERE id=?', id);
+
+  if (result.changes === 0) {
+    fail(404, 'Recette introuvable');
+  }
+
+  return [204];
 });
 route('GET', /^\/api\/ingredients$/, ({user}) => {
   const ingredients = all(
@@ -219,12 +248,18 @@ route('PUT', /^\/api\/ingredients\/(\d+)$/, async ({req,user,id}) => {
 });
 
 route('DELETE', /^\/api\/ingredients\/(\d+)$/, ({user,id}) => {
-  owned('ingredients', id, user);
+  if (user.role !== 'admin') {
+    owned('ingredients', id, user);
+  }
 
-  run(
-    'DELETE FROM ingredients WHERE id=? AND owner_id=?',
-    id, user.id
+  const result = run(
+    'DELETE FROM ingredients WHERE id=?',
+    id
   );
+
+  if (result.changes === 0) {
+    fail(404, 'Ingredient introuvable');
+  }
 
   return [204];
 });
@@ -258,6 +293,7 @@ route('DELETE', /^\/api\/recipes\/(\d+)\/ingredients\/(\d+)$/, ({user,id,subId})
   return [204];
 });
 registerShoppingRoutes({ db, all, get, run, fail, route, owned, readBody, field, quantity });
+registerAdminRoutes({ all, fail, route });
 
 const server = http.createServer(async (req,res) => {
   const send = (status,data) => {
