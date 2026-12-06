@@ -33,6 +33,21 @@ Projet réalisé en binôme par Mohamed et Naïm.
 - Validation des titres et des descriptions.
 - Recherche insensible à la casse.
 
+### Partage des recettes
+
+- Possibilité de rendre une recette publique ou privée.
+- Consultation des recettes publiques des autres utilisateurs connectés.
+- Consultation des ingrédients des recettes publiques.
+- Modification réservée au propriétaire.
+- Suppression réservée au propriétaire ou à un administrateur.
+
+### Administration
+
+- API du tableau de bord administrateur.
+- Consultation des utilisateurs, recettes, ingrédients et listes.
+- Suppression des recettes, ingrédients et listes par un administrateur.
+- Accès à l'administration réservé au rôle admin.
+
 ### Gestion des ingrédients
 
 - Création, modification et suppression des ingrédients.
@@ -112,11 +127,13 @@ recipe-manager/
 │   └── style.css
 ├── server/
 │   ├── index.js
-│   └── shopping.js
+│   ├── shopping.js
+│   └── admin.js
 ├── tests/
 │   ├── recipes.test.js
 │   ├── ingredients.test.js
-│   └── shopping.test.js
+│   ├── shopping.test.js
+│   └── admin.test.js
 ├── README.md
 └── package.json
 ```
@@ -124,6 +141,17 @@ recipe-manager/
 ## Tests automatisés
 
 Démarrer un serveur de test avec une base SQLite en mémoire.
+
+Le serveur de test utilise le port 3002 et une base
+SQLite temporaire en mémoire afin de ne pas modifier
+les données de l'application principale.
+
+Pour tester les fonctionnalités administrateur,
+configurer ADMIN_EMAIL et ADMIN_PASSWORD dans le
+fichier .env ou dans les variables d'environnement.
+
+Utiliser uniquement des identifiants de test.
+Ne jamais publier les mots de passe sur GitHub.
 
 Sur Windows PowerShell :
 
@@ -142,13 +170,13 @@ PORT=3002 DB_PATH=:memory: npm run server
 Dans un autre terminal :
 
 ```bash
-node --test tests/recipes.test.js tests/ingredients.test.js tests/shopping.test.js
+node --test tests/recipes.test.js tests/ingredients.test.js tests/shopping.test.js tests/admin.test.js
 ```
 
 Derniers résultats obtenus :
 
-- 31 tests exécutés.
-- 31 tests réussis.
+- 43 tests exécutés.
+- 43 tests réussis.
 - 0 test échoué.
 
 ## Build de production
@@ -177,6 +205,8 @@ Les fichiers générés se trouvent dans le dossier `dist`.
 - Backend des listes de courses.
 - Importation des recettes.
 - Tests de sécurité des listes de courses.
+- Frontend du tableau de bord administrateur.
+- Frontend du partage public et privé des recettes.
 
 ### Naïm
 
@@ -185,6 +215,10 @@ Les fichiers générés se trouvent dans le dossier `dist`.
 - Backend des ingrédients.
 - Tests automatisés des ingrédients.
 - Frontend des listes de courses.
+- Backend du tableau de bord administrateur.
+- Backend du partage public et privé des recettes.
+- Gestion des permissions administrateur.
+- Tests automatisés de l'administration et du partage.
 - Documentation du projet.
 
 ## Organisation Git
@@ -201,6 +235,7 @@ Voir le fichier EXERCICE.md.
 
 ## Fonctionnalités restant à finaliser
 
-- Partage public et privé des recettes.
-- Interface et fonctionnalités d'administration.
+- Intégration du frontend de l'administration.
+- Intégration du frontend du partage des recettes.
 - Tests d'intégration finaux.
+- Vérification finale du build de production.
