@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
+import Admin from './Admin.jsx';
 import RecipeIngredients from './RecipeIngredients.jsx';
 import Ingredients from './Ingredients.jsx';
 import ShoppingLists from './ShoppingLists.jsx';
@@ -35,14 +36,27 @@ function Login({onLogin}) {
       <button>{register?'S’inscrire':'Se connecter'}</button></form>{error&&<p role="alert" className="error">{error}</p>}
       <button className="secondary" onClick={()=>{setRegister(!register);setError('');}}>{register?'Déjà inscrit ?':'Créer un compte'}</button></main>;
 }
-const recipeColumns=[{key:'title',label:'Recette'},{key:'description',label:'Description'}];
+const recipeColumns = [
+  { key: 'title', label: 'Recette' },
+  { key: 'description', label: 'Description' },
+  {
+    key: 'is_public',
+    label: 'Visibilite',
+    render: row => (
+      <span className={row.is_public ? 'public-recipe' : 'private-recipe'}>
+        {row.is_public ? 'Publique' : 'Privee'}
+      </span>
+    )
+  }
+];
 function Recipes({user,run}) {
   const [rows,setRows]=useState([]),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[editing,setEditing]=useState(null),[selected,setSelected]=useState(null);
+  const [isPublic,setIsPublic]=useState(false);
   
   async function load(){setRows(await api('/recipes'));}
   useEffect(()=>{run(load);},[]);
-  function reset(){setEditing(null);setTitle('');setDescription('');}
-  function edit(row){setEditing(row.id);setTitle(row.title);setDescription(row.description);}
+  function reset(){setEditing(null);setTitle('');setDescription('');setIsPublic(false);}
+  function edit(row){setEditing(row.id);setTitle(row.title);setDescription(row.description);setIsPublic(Boolean(row.is_public));}
   function canEdit(row){return row.owner_id===user.id;}
   async function refreshDetail(id){setSelected(await api('/recipes/'+id));}
   async function submit(e) {
@@ -58,7 +72,7 @@ function Recipes({user,run}) {
       await api(
         editing ? '/recipes/' + editing : '/recipes',
         editing ? 'PUT' : 'POST',
-        { title: cleanTitle, description }
+        { title: cleanTitle, description, is_public: isPublic }
       );
 
       reset();
@@ -70,9 +84,29 @@ function Recipes({user,run}) {
   return <section><h2>Recettes</h2><div className="panel"><h3>{editing?'Modifier une recette':'Nouvelle recette'}</h3>
     <form onSubmit={submit}><label>Titre<input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label>
       <label>Description<textarea maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)}/></label>
-      <div className="actions"><button>{editing?'Enregistrer':'Ajouter'}</button>{editing&&<button type="button" className="secondary" onClick={reset}>Annuler</button>}</div></form></div>
-    <DataTable rows={rows} columns={recipeColumns} actions={r=><><button className="secondary" onClick={()=>run(()=>refreshDetail(r.id))}>Voir</button>{canEdit(r)&&<><button onClick={()=>edit(r)}>Modifier</button><button className="danger" onClick={()=>run(async()=>{if(!confirm('Supprimer cette recette ?'))return;await api('/recipes/'+r.id,'DELETE');if(selected?.id===r.id)setSelected(null);if(editing===r.id)reset();await load();})}>Supprimer</button></>}</>}/>
-    {selected&&<div className="panel"><h3>{selected.title}</h3><p>{selected.description}</p>
+      <label className="visibility-option">
+  <input
+    type="checkbox"
+    checked={isPublic}
+    onChange={e=>setIsPublic(e.target.checked)}
+  />
+  Rendre cette recette publique
+</label>
+<div className="actions"><button>{editing?'Enregistrer':'Ajouter'}</button>{editing&&<button type="button" className="secondary" onClick={reset}>Annuler</button>}</div></form></div>
+    <h3>Mes recettes</h3>
+<DataTable rows={rows.filter(row=>row.owner_id===user.id)} columns={recipeColumns} actions={r=><><button className="secondary" onClick={()=>run(()=>refreshDetail(r.id))}>Voir</button>{canEdit(r)&&<><button onClick={()=>edit(r)}>Modifier</button><button className="danger" onClick={()=>run(async()=>{if(!confirm('Supprimer cette recette ?'))return;await api('/recipes/'+r.id,'DELETE');if(selected?.id===r.id)setSelected(null);if(editing===r.id)reset();await load();})}>Supprimer</button></>}</>}/>
+    <h3>Recettes publiques des autres utilisateurs</h3>
+<DataTable
+  rows={rows.filter(row=>row.owner_id!==user.id && row.is_public)}
+  columns={recipeColumns}
+  actions={row=>(
+    <button className="secondary"
+      onClick={()=>run(()=>refreshDetail(row.id))}>
+      Voir
+    </button>
+  )}
+/>
+{selected&&<div className="panel"><h3>{selected.title}</h3><p>{selected.description}</p>
     {canEdit(selected) && (
       <RecipeIngredients
         key={selected.id}
@@ -99,11 +133,22 @@ function App(){
 >
   Listes de courses
 </button>
+{user.role==='admin' && (
+  <button
+    className={page==='admin'?'':'secondary'}
+    onClick={()=>setPage('admin')}
+  >
+    Administration
+  </button>
+)}
 </nav>
     {error&&<p className="error" role="alert">{error}</p>}
     {page==='recipes'&&<Recipes user={user} run={run}/>}
     {page==='ingredients'&&<Ingredients api={api} run={run} DataTable={DataTable}/>}
     {page==='lists'&&<ShoppingLists api={api} run={run} DataTable={DataTable} user={user}/>}
+    {page==='admin' && user.role==='admin' && (
+      <Admin api={api} run={run} DataTable={DataTable}/>
+    )}
     </main></>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
